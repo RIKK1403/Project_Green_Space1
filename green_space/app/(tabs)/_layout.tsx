@@ -1,172 +1,76 @@
-import React, { useRef, useEffect } from "react";
+import React from "react";
 import { Tabs } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
-import { View, StyleSheet, Animated } from "react-native";
-
-/* ========= Animated Tab Wrapper ========= */
-function AnimatedTab({
-  focused,
-  children,
-  showIndicator = false,
-}: {
-  focused: boolean;
-  children: React.ReactNode;
-  showIndicator?: boolean;
-}) {
-  const scale = useRef(new Animated.Value(1)).current;
-  const indicatorOpacity = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.parallel([
-      Animated.spring(scale, {
-        toValue: focused ? 1.1 : 1,
-        friction: 7,
-        useNativeDriver: true,
-      }),
-      Animated.timing(indicatorOpacity, {
-        toValue: focused ? 1 : 0,
-        duration: 180,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [focused]);
-
-  return (
-    <View style={styles.tabWrapper}>
-      <Animated.View
-        style={{
-          transform: [{ scale }],
-        }}
-      >
-        {children}
-      </Animated.View>
-
-      {showIndicator && (
-        <Animated.View
-          style={[
-            styles.indicator,
-            { opacity: indicatorOpacity },
-          ]}
-        />
-      )}
-    </View>
-  );
-}
+import { Platform, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { HapticTab } from "@/components/haptic-tab";
+import { C, shadow } from "@/constants/ui";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function TabLayout() {
+  const { t } = useLanguage();
+  const insets = useSafeAreaInsets();
+  const bottom = Math.max(insets.bottom, 8);
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarShowLabel: false,
+        tabBarButton: HapticTab,
+        tabBarActiveTintColor: C.primary,
+        tabBarInactiveTintColor: C.textFaint,
+        tabBarLabelStyle: { fontSize: 12, fontWeight: "600" },
         tabBarStyle: {
-          backgroundColor: "#25A843",
-          borderTopLeftRadius: 25,
-          borderTopRightRadius: 25,
-          height: 65,
-          paddingBottom: 8,
-          paddingTop: 8,
+          backgroundColor: C.white,
           borderTopWidth: 0,
+          height: 60 + bottom,
+          paddingTop: 6,
+          paddingBottom: bottom,
+          ...(shadow as object),
         },
       }}
     >
-      {/* ================= HOME ================= */}
       <Tabs.Screen
         name="index"
         options={{
-          tabBarIcon: ({ focused }) => (
-            <AnimatedTab focused={focused} showIndicator>
-              <View style={styles.icon}>
-                <MaterialIcons
-                  name="home"
-                  size={26}
-                  color="#FFFFFF"
-                />
-              </View>
-            </AnimatedTab>
-          ),
+          title: t("home"),
+          tabBarIcon: ({ color }) => <MaterialIcons name="home" size={26} color={color} />,
         }}
       />
-
-      {/* ================= CAMERA ================= */}
       <Tabs.Screen
         name="camera"
         options={{
+          title: t("camera"),
           tabBarIcon: ({ focused }) => (
-            <AnimatedTab focused={focused}>
-              <View style={styles.cameraOuter}>
-                <View style={styles.cameraInner}>
-                  <MaterialIcons
-                    name="camera-alt"
-                    size={26}
-                    color="#FFFFFF"
-                  />
-                </View>
-              </View>
-            </AnimatedTab>
+            <View style={[styles.camera, focused && styles.cameraActive]}>
+              <MaterialIcons name="photo-camera" size={26} color={C.white} />
+            </View>
           ),
         }}
       />
-
-      {/* ================= SETTINGS ================= */}
       <Tabs.Screen
         name="explore"
         options={{
-          tabBarIcon: ({ focused }) => (
-            <AnimatedTab focused={focused} showIndicator>
-              <View style={styles.icon}>
-                <MaterialIcons
-                  name="settings"
-                  size={26}
-                  color="#FFFFFF"
-                />
-              </View>
-            </AnimatedTab>
-          ),
+          title: t("settings"),
+          tabBarIcon: ({ color }) => <MaterialIcons name="settings" size={26} color={color} />,
         }}
       />
     </Tabs>
   );
 }
 
-/* ================= STYLES ================= */
 const styles = StyleSheet.create({
-  tabWrapper: {
-    alignItems: "center",
-  },
-
-  /* ICON NORMAL (SEMUA TAB BIASA) */
-  icon: {
-    width: 50,
-    height: 50,
+  camera: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: C.primary,
     alignItems: "center",
     justifyContent: "center",
+    marginTop: Platform.OS === "web" ? -18 : -24,
+    borderWidth: 4,
+    borderColor: C.white,
+    ...(shadow as object),
   },
-
-  /* CAMERA BUTTON (SATU-SATUNYA YANG PUTIH) */
-  cameraOuter: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cameraInner: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "#25A843",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  /* UNDERLINE ACTIVE */
-  indicator: {
-    marginTop: 4,
-    width: 18,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: "#FFFFFF",
-  },
+  cameraActive: { backgroundColor: C.primaryDark },
 });
