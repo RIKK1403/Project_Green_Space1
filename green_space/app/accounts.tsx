@@ -1,170 +1,113 @@
-import React from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Image,
-  ScrollView,
-} from "react-native";
+import React, { useState } from "react";
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import * as ImagePicker from "expo-image-picker";
+import * as FileSystem from "expo-file-system/legacy";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useLanguage } from "./contexts/LanguageContext";
+import { C } from "@/constants/ui";
+import { useAuth } from "@/contexts/AuthContext";
+import { TKey, useLanguage } from "@/contexts/LanguageContext";
+import { Button, Card, ErrorText, Field, ScreenHeader } from "@/components/ui-kit";
+import { notify } from "@/lib/dialog";
 
-export default function AccountsScreen() {
+export default function AccountScreen() {
   const { t } = useLanguage();
-  
-  const menuItems = [
-    { label: t('account'), navigate: "/account-detail" },
-    { label: t('changePassword'), navigate: "/change-password" },
-    { label: t('settings'), navigate: "/settings" },
-    { label: t('helpCenter'), navigate: "/help-center" },
-    { label: t('logOut'), navigate: "/login", isLogout: true },
-  ];
+  const { user, updateProfile } = useAuth();
+  const [name, setName] = useState(user?.name ?? "");
+  const [phone, setPhone] = useState(user?.phone ?? "");
+  const [avatar, setAvatar] = useState(user?.avatar);
+  const [error, setError] = useState<TKey | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const pickAvatar = async () => {
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.5,
+      base64: Platform.OS === "web",
+    });
+    if (res.canceled || !res.assets?.[0]) return;
+    const asset = res.assets[0];
+    let uri = asset.uri;
+    if (Platform.OS === "web" && asset.base64 && !uri.startsWith("data:")) {
+      uri = `data:${asset.mimeType || "image/jpeg"};base64,${asset.base64}`;
+    }
+    if (Platform.OS !== "web" && FileSystem.documentDirectory) {
+      const dest = `${FileSystem.documentDirectory}avatar-${Date.now()}.jpg`;
+      await FileSystem.copyAsync({ from: uri, to: dest }).then(() => (uri = dest)).catch(() => {});
+    }
+    setAvatar(uri);
+  };
+
+  const save = async () => {
+    setError(null);
+    setSaving(true);
+    const res = await updateProfile({ name, phone, avatar });
+    setSaving(false);
+    if (!res.ok) return setError(res.error);
+    notify(t("success"), t("profileSaved"));
+    router.back();
+  };
 
   return (
-    <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-        >
-          <MaterialIcons name="arrow-back" size={24} color="#FFFFFF" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Accounts</Text>
-        <View style={styles.placeholder} />
-      </View>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <ScreenHeader title={t("editProfile")} />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+          <Pressable style={styles.avatarWrap} onPress={pickAvatar} accessibilityRole="button">
+            <View style={styles.avatar}>
+              {avatar ? (
+                <Image source={{ uri: avatar }} style={styles.avatarImg} />
+              ) : (
+                <MaterialIcons name="person" size={52} color={C.primary} />
+              )}
+            </View>
+            <View style={styles.camBadge}>
+              <MaterialIcons name="photo-camera" size={16} color={C.white} />
+            </View>
+          </Pressable>
+          <Text style={styles.email}>{user?.email}</Text>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Profile Section */}
-        <View style={styles.profileSection}>
-          <Image
-            source={{ uri: "https://i.pravatar.cc/150?img=5" }}
-            style={styles.profileImage}
-          />
-          <Text style={styles.profileName}>Caniisa Putri Ananda</Text>
-          <Text style={styles.profileEmail}>canisa123@gmail.com</Text>
-          <Text style={styles.profilePhone}>+6287654876543</Text>
-        </View>
-
-        {/* Menu Items */}
-        <View style={styles.menuContainer}>
-          {menuItems.map((item, index) => (
-            <TouchableOpacity
-              key={index}
-              style={styles.menuItem}
-              onPress={() => {
-                if (item.isLogout) {
-                  // Handle logout
-                  router.push("/login");
-                } else {
-                  console.log(`Navigate to ${item.label}`);
-                }
-              }}
-            >
-              <Text style={styles.menuLabel}>{item.label}</Text>
-              <MaterialIcons name="chevron-right" size={24} color="#333" />
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <View style={{ height: 100 }} />
-      </ScrollView>
+          <Card style={{ marginTop: 20 }}>
+            <ErrorText>{error ? t(error) : null}</ErrorText>
+            <Field label={t("fullName")} icon="person-outline" value={name} onChangeText={setName} />
+            <Field label={t("email")} icon="mail-outline" value={user?.email} editable={false} style={{ color: C.textFaint }} />
+            <Field label={t("phone")} icon="phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+            <Button title={t("save")} icon="check" onPress={save} loading={saving} style={{ marginTop: 6 }} />
+          </Card>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#F5F5F5",
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingTop: 50,
-    paddingBottom: 80,
-    backgroundColor: "#25A843",
-    borderBottomLeftRadius: 40,
-    borderBottomRightRadius: 40,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
+  avatarWrap: { alignSelf: "center", marginTop: 8 },
+  avatar: {
+    width: 110,
+    height: 110,
+    borderRadius: 55,
+    backgroundColor: C.primarySoft,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
+    borderWidth: 4,
+    borderColor: C.white,
   },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: "#FFFFFF",
-  },
-  placeholder: {
-    width: 40,
-  },
-  content: {
-    flex: 1,
-    marginTop: -60,
-  },
-  profileSection: {
-    backgroundColor: "#FFFFFF",
-    marginHorizontal: 20,
-    borderRadius: 20,
-    padding: 20,
+  avatarImg: { width: 110, height: 110 },
+  camBadge: {
+    position: "absolute",
+    right: 4,
+    bottom: 4,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: C.primary,
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-    marginBottom: 20,
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: C.white,
   },
-  profileImage: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: "#E0E0E0",
-    marginBottom: 15,
-  },
-  profileName: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "#333",
-    marginBottom: 5,
-  },
-  profileEmail: {
-    fontSize: 14,
-    color: "#666",
-    marginBottom: 3,
-  },
-  profilePhone: {
-    fontSize: 13,
-    color: "#999",
-  },
-  menuContainer: {
-    marginHorizontal: 20,
-  },
-  menuItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: "#FFFFFF",
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    borderRadius: 12,
-    marginBottom: 10,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  menuLabel: {
-    fontSize: 15,
-    color: "#333",
-    fontWeight: "500",
-  },
+  email: { textAlign: "center", color: C.textMuted, marginTop: 10 },
 });

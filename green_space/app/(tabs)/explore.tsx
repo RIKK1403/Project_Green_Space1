@@ -1,209 +1,134 @@
 import React from "react";
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  ScrollView, 
-  TouchableOpacity,
-  Image 
-} from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useLanguage } from "../contexts/LanguageContext";
+import { C, R, shadow } from "@/constants/ui";
+import { useAuth } from "@/contexts/AuthContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { useReports } from "@/contexts/ReportsContext";
+import { MenuRow, ScreenHeader } from "@/components/ui-kit";
+import { confirmDialog, notify } from "@/lib/dialog";
 
-export default function ExploreScreen() {
-  const { t } = useLanguage();
-  
-  const menuItems = [
-    { icon: "person" as const, label: t('accounts'), navigate: "/accounts" },
-    { icon: "history" as const, label: t('history'), navigate: "/history" },
-    { icon: "language" as const, label: t('language'), navigate: "/language" },
-    { icon: "accessibility" as const, label: t('accessibility'), navigate: "/accessibility" },
-    { icon: "lock" as const, label: t('accountSecurity'), navigate: "/security" },
-    { icon: "info" as const, label: t('about'), navigate: "/about" },
-  ];
+export default function SettingsScreen() {
+  const { t, language } = useLanguage();
+  const { user, logout } = useAuth();
+  const { clearMyReports, reports } = useReports();
+  const guest = !!user?.isGuest;
+
+  const handleLogout = async () => {
+    if (await confirmDialog(t("logOut"), t("logOutQ"), { ok: t("logOut"), cancel: t("cancel") }, true)) {
+      await logout();
+    }
+  };
+
+  const handleClear = async () => {
+    if (await confirmDialog(t("deleteData"), t("deleteDataQ"), { ok: t("delete"), cancel: t("cancel") }, true)) {
+      await clearMyReports();
+      notify(t("success"), t("dataDeleted"));
+    }
+  };
+
+  const guarded = (path: "/accounts" | "/change-password") => () =>
+    guest ? notify(t("accounts"), t("guestCannot")) : router.push(path);
 
   return (
-    <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity 
-          style={styles.backButton}
-          onPress={() => router.push("/(tabs)")}
-        >
-          <MaterialIcons name="arrow-back" size={24} color="#666" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Settings</Text>
-        <View style={styles.placeholder} />
-      </View>
-
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Profile Card */}
-        <View style={styles.profileCard}>
-          <Image
-            source={{ uri: 'https://i.pravatar.cc/150?img=5' }}
-            style={styles.profileImage}
-          />
-          <View style={styles.profileInfo}>
-            <Text style={styles.profileName}>Caniisa Putri Ananda</Text>
-            <Text style={styles.profileEmail}>canisaputri@gmail.com</Text>
-            <Text style={styles.profileRole}>+6287654876543</Text>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <ScreenHeader title={t("settings")} showBack={false} />
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+        <Pressable style={styles.profile} onPress={guarded("/accounts")}>
+          <View style={styles.avatar}>
+            {user?.avatar ? (
+              <Image source={{ uri: user.avatar }} style={styles.avatarImg} />
+            ) : (
+              <MaterialIcons name="person" size={30} color={C.primary} />
+            )}
           </View>
-          <TouchableOpacity 
-            style={styles.editButton}
-            onPress={() => router.push("/accounts")}
-          >
-            <MaterialIcons name="edit" size={20} color="#666" />
-          </TouchableOpacity>
+          <View style={{ flex: 1, marginLeft: 12 }}>
+            <Text style={styles.name}>{guest ? t("guestName") : user?.name}</Text>
+            <Text style={styles.sub}>{guest ? t("guestNote") : user?.email}</Text>
+            {!guest && user?.phone ? <Text style={styles.sub}>{user.phone}</Text> : null}
+          </View>
+          {!guest ? (
+            <View style={styles.editBtn}>
+              <MaterialIcons name="edit" size={18} color={C.primary} />
+            </View>
+          ) : null}
+        </Pressable>
+
+        <Text style={styles.section}>{t("accounts")}</Text>
+        <View style={styles.group}>
+          <MenuRow icon="person-outline" label={t("editProfile")} onPress={guarded("/accounts")} />
+          <MenuRow icon="lock-outline" label={t("changePassword")} onPress={guarded("/change-password")} />
+          <MenuRow
+            icon="history"
+            label={t("history")}
+            onPress={() => router.push("/history")}
+            right={<Text style={styles.count}>{reports.length}</Text>}
+          />
+          <MenuRow
+            icon="language"
+            label={t("language")}
+            onPress={() => router.push("/language")}
+            right={<Text style={styles.value}>{language === "id" ? "Indonesia" : "English"}</Text>}
+            last
+          />
         </View>
 
-        {/* Menu Items */}
-        <View style={styles.menuContainer}>
-          {menuItems.map((item, index) => (
-            <TouchableOpacity 
-              key={index} 
-              style={[
-                styles.menuItem,
-                index === menuItems.length - 1 && styles.lastMenuItem
-              ]}
-              onPress={() => {
-                // Handle navigation
-                if (item.navigate === "/accounts") {
-                  router.push("/accounts");
-                } else if (item.navigate === "/history") {
-                  router.push("/history");
-                } else if (item.navigate === "/language") {
-                  router.push("/language");
-                } else {
-                  console.log(`Navigate to ${item.label}`);
-                }
-              }}
-            >
-              <View style={styles.menuLeft}>
-                <MaterialIcons name={item.icon} size={24} color="#333" />
-                <Text style={styles.menuLabel}>{item.label}</Text>
-              </View>
-              <MaterialIcons name="chevron-right" size={24} color="#999" />
-            </TouchableOpacity>
-          ))}
+        <Text style={styles.section}>{t("about")}</Text>
+        <View style={styles.group}>
+          <MenuRow icon="help-outline" label={t("helpCenter")} onPress={() => router.push("/help")} />
+          <MenuRow icon="info-outline" label={t("about")} onPress={() => router.push("/about")} last />
         </View>
 
-        <View style={{ height: 100 }} />
+        <View style={[styles.group, { marginTop: 20 }]}>
+          <MenuRow icon="delete-sweep" label={t("deleteData")} onPress={handleClear} danger />
+          <MenuRow icon="logout" label={t("logOut")} onPress={handleLogout} danger last right={<View />} />
+        </View>
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#F5F5F5",
-  },
-  header: {
+  profile: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingTop: 50,
-    paddingBottom: 15,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: C.card,
+    padding: 16,
+    borderRadius: R.lg,
+    ...shadow,
   },
-  backButton: {
-    width: 40,
-    height: 40,
+  avatar: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: C.primarySoft,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: "#333",
-  },
-  placeholder: {
-    width: 40,
-  },
-  content: {
-    flex: 1,
-    paddingTop: 20,
-  },
-  profileCard: {
-    flexDirection: "row",
-    backgroundColor: "#FFFFFF",
-    marginHorizontal: 20,
-    padding: 15,
-    borderRadius: 12,
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-    marginBottom: 20,
-  },
-  profileImage: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: "#E0E0E0",
-  },
-  profileInfo: {
-    flex: 1,
-    marginLeft: 12,
-  },
-  profileName: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#333",
-    marginBottom: 3,
-  },
-  profileEmail: {
-    fontSize: 13,
-    color: "#666",
-    marginBottom: 2,
-  },
-  profileRole: {
-    fontSize: 12,
-    color: "#999",
-  },
-  editButton: {
+  avatarImg: { width: 60, height: 60 },
+  name: { fontSize: 17, fontWeight: "700", color: C.text },
+  sub: { fontSize: 13, color: C.textMuted, marginTop: 2 },
+  editBtn: {
     width: 36,
     height: 36,
-    backgroundColor: "#F5F5F5",
     borderRadius: 18,
+    backgroundColor: C.primarySoft,
     alignItems: "center",
     justifyContent: "center",
   },
-  menuContainer: {
-    backgroundColor: "#FFFFFF",
-    marginHorizontal: 20,
-    borderRadius: 12,
+  section: { fontSize: 13, fontWeight: "700", color: C.textMuted, marginTop: 22, marginBottom: 8, marginLeft: 4 },
+  group: { backgroundColor: C.card, borderRadius: R.lg, overflow: "hidden", ...shadow },
+  count: {
+    backgroundColor: C.primarySoft,
+    color: C.primaryDark,
+    fontWeight: "700",
+    fontSize: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
     overflow: "hidden",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
   },
-  menuItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 16,
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F0F0F0",
-  },
-  lastMenuItem: {
-    borderBottomWidth: 0,
-  },
-  menuLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  menuLabel: {
-    fontSize: 15,
-    color: "#333",
-    marginLeft: 15,
-    fontWeight: "500",
-  },
+  value: { color: C.textFaint, fontSize: 13 },
 });
